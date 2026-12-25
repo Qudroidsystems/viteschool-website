@@ -1,0 +1,1 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Something went wrong | Vite Schools</title><body style="font:18px/1.6 sans-serif;margin:12vh auto;max-width:34em;padding:0 20px;color:#12233a"><h1>Something went wrong</h1><p>The page could not be shown. Please try again in a few minutes.</p></body></html>

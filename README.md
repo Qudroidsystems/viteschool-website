@@ -1,0 +1,2 @@
+# viteschool-website
+viteschool
