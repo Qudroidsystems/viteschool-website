@@ -4,7 +4,7 @@
     $links = array_filter(['features' => 'Features', 'apps' => 'Apps', 'schools' => 'Schools', 'pricing' => $hasPlans ? 'Pricing' : null, 'news' => $hasNews ? 'News' : null]);
     $roles = \App\Support\Roles::all();
     $learn = ['start' => ['Getting started', 'From first call to first report card', 'list-checks'], 'offline' => ['Offline exams', 'CBT without the internet', 'wifi-off'], 'safety' => ['Data safety', 'How records are protected', 'shield-check'], 'editions' => ['Which edition?', 'Match it to how you record scores', 'layers']];
-    $wa = preg_replace('/\D/', '', (string) $site('whatsapp'));
+    $wa = \App\Support\Text::whatsapp($site('whatsapp'));
 @endphp
 <!doctype html>
 <html lang="en-NG">

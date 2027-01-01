@@ -509,6 +509,34 @@ class SiteTest extends TestCase
         $this->console(['do' => 'enquiry', 'id' => $id])->assertStatus(404);
     }
 
+    public function test_company_details_from_the_console_show_only_when_filled(): void
+    {
+        Storage::fake('uploads');
+        \App\Support\ConsoleKey::newCode();
+        foreach (['phone', 'whatsapp', 'email', 'address', 'hours', 'company_story'] as $k) {
+            Setting::put($k, null);
+        }
+        $this->get('/p/about')->assertOk()->assertDontSee('Our story')->assertDontSee('The people')->assertDontSee('Where to find us');
+        $this->get('/contact')->assertDontSee('wa.me')->assertDontSee('mailto:')->assertDontSee('<dt>', false);
+
+        $about = $this->console(['do' => 'describe'])->json();
+        $settings = collect($about['settings'])->flatMap(fn ($g) => array_column($g['fields'], 'kind', 'name'));
+        $this->assertSame('markdown', $settings['company_story']);
+        $this->assertTrue(collect($about['types'])->pluck('key')->contains('team'));
+
+        $story = 'We began with **one school**. '.str_repeat('It grew. ', 300);
+        $this->console(['do' => 'save_settings', 'values' => ['company_story' => $story.'<script>x</script>', 'email' => 'help@example.ng', 'whatsapp' => '0803 000 0000', 'address' => '1 Example Road', 'hours' => 'Monday to Friday']])->assertOk();
+        $this->console(['do' => 'save', 'type' => 'team', 'values' => ['name' => 'Ada Obi', 'role' => 'Founder'], 'images' => ['photo' => ['data' => base64_encode(file_get_contents(public_path('favicon.png')))]]])->assertOk();
+        $this->console(['do' => 'save', 'type' => 'team', 'values' => ['name' => 'Hidden Person', 'is_published' => false]])->assertOk();
+
+        $this->get('/p/about')->assertSee('Our story')->assertSee('<strong>one school</strong>', false)->assertDontSee('<script>x', false)
+            ->assertSee('Ada Obi')->assertDontSee('Hidden Person')->assertSee('1 Example Road')->assertSee('Monday to Friday');
+        $this->get('/contact')->assertSee('mailto:help@example.ng', false)->assertSee('wa.me/2348030000000', false)->assertSee('1 Example Road');
+        foreach (['08030000000', '+234 803 000 0000', '+234 (0)803 000 0000', '002348030000000'] as $n) {
+            $this->assertSame('2348030000000', \App\Support\Text::whatsapp($n));
+        }
+    }
+
     public function test_console_link_is_only_in_the_admin_menu(): void
     {
         $this->actingAs($this->admin())->post('/admin/settings', ['console_url' => 'https://console.example.com'])->assertSessionHas('ok');
