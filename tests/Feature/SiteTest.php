@@ -270,6 +270,12 @@ class SiteTest extends TestCase
         $before = \App\Models\School::count();
         $kabba = \App\Models\School::where('slug', 'css-kabba')->first();
         $seedLogo = $kabba->logo;
+
+        // Nothing set up in the console yet: the website's own schools stay
+        $this->consoleAnswers([]);
+        $this->artisan('schools:refresh')->assertSuccessful();
+        $this->get('/schools')->assertSee('CSS Kabba')->assertSee('Topclass College')->assertSee('Trinity');
+
         $this->consoleAnswers([
             ['id' => '7', 'name' => 'Claret Secondary School, Kabba', 'type' => 'csskabba', 'motto' => null, 'town' => '', 'website' => 'http://csskabba.ng', 'portal' => 'https://PORTAL.csskabba.ng/', 'logo' => 'https://portal.csskabba.ng/logo.png'],
             ['id' => '9', 'name' => 'New Star <b>College</b>', 'type' => 'topclass', 'town' => 'Akure', 'phone' => '0800 000 0001, 0800 000 0002', 'email' => 'not an email', 'website' => 'javascript:alert(1)', 'portal' => 'https://portal.newstar.ng', 'logo' => 'https://portal.newstar.ng/logo.png'],
@@ -289,7 +295,9 @@ class SiteTest extends TestCase
         $this->assertNull($new->email);
         $this->assertNull($new->website_url);
         Storage::disk('uploads')->assertExists($new->logo);
-        $this->get('/schools')->assertSee('Claret Secondary School, Kabba')->assertSee('New Star &lt;b&gt;', false)->assertSee('Topclass College')->assertSee('Trinity');
+        $this->get('/schools')->assertSee('Claret Secondary School, Kabba')->assertSee('New Star &lt;b&gt;', false)->assertDontSee('Topclass College')->assertDontSee('Trinity');
+        $this->get('/')->assertDontSee('Trinity');
+        $this->get('/schools/trinity-comprehensive-international-school')->assertNotFound();
 
         $this->get('/schools/'.$new->slug)->assertSee('tel:08000000001"', false)->assertSee('tel:08000000002"', false);
 
@@ -302,12 +310,21 @@ class SiteTest extends TestCase
         $this->artisan('schools:refresh')->assertSuccessful();
         $this->assertSame('again1', $new->fresh()->console_id);
 
-        // Switched off in the console: hidden, not deleted. Schools only on the website stay.
+        // Switched off in the console: hidden, not deleted
         $this->consoleAnswers([]);
         $this->artisan('schools:refresh')->assertSuccessful();
-        $this->get('/schools')->assertDontSee('New Star')->assertDontSee('Claret Secondary')->assertSee('Topclass College');
+        $this->get('/schools')->assertDontSee('New Star')->assertDontSee('Claret Secondary')->assertDontSee('Topclass College');
         $this->get('/schools/css-kabba')->assertNotFound();
         $this->assertSame($before + 1, \App\Models\School::count());
+
+        // Registered later: back, with what the website knew about it
+        $this->consoleAnswers([['id' => '12', 'name' => 'Topclass College', 'portal' => 'https://portal.topclasscollege.ng']]);
+        $this->artisan('schools:refresh')->assertSuccessful();
+        $this->get('/schools')->assertSee('Topclass College')->assertSee('Developing the total child');
+
+        // No console address: the website shows its own schools again
+        Setting::put('console_url', null);
+        $this->get('/schools')->assertSee('Trinity');
     }
 
     public function test_the_website_keeps_its_schools_when_the_console_fails(): void

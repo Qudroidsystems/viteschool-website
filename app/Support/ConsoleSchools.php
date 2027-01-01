@@ -18,7 +18,8 @@ use RuntimeException;
  *
  * The website always shows its own copy, so it keeps working when the console is down.
  * What the console fills in wins. What it leaves empty stays as it is here.
- * A school it stops listing is hidden, never deleted. Schools added only here are left alone.
+ * Once it has sent its first schools, its list is the whole list: any other school here is hidden,
+ * never deleted. Without a console address the website goes back to showing its own schools.
  */
 class ConsoleSchools
 {
@@ -96,7 +97,10 @@ class ConsoleSchools
                 $school->save();
                 $logos[] = [$school, $row['logo']];
             }
-            School::whereNotNull('console_id')->whereNotIn('console_id', $ids)->update(['console_listed' => false]);
+            // An empty list before the first schools have come means nothing is set up there yet.
+            if ($ids || School::whereNotNull('console_id')->exists()) {
+                School::where(fn ($q) => $q->whereNull('console_id')->orWhereNotIn('console_id', $ids))->update(['console_listed' => false]);
+            }
 
             return $logos;
         });

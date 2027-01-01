@@ -116,7 +116,7 @@ class SiteController extends Controller
 
     public function school(School $school)
     {
-        abort_unless($school->is_published && $school->console_listed, 404);
+        abort_unless(School::live()->whereKey($school->id)->exists(), 404);
         ConsoleSchools::refreshLater();
 
         return view('site.school', [

@@ -5,7 +5,7 @@
 <div class="top"><div><h1>{{ $type['many'] }}</h1><p>{{ $type['intro'] }}</p></div><a class="btn" href="{{ route('admin.create', $type['key']) }}">{{ Icons::svg('plus', 19) }}Add {{ $type['one'] }}</a></div>
 @if ($type['key'] === 'schools' && \App\Support\ConsoleSchools::on())
 @php($seen = \App\Models\Setting::read('console_seen'))
-<form class="box" method="post" action="{{ route('admin.schools.refresh') }}" style="display:flex;flex-wrap:wrap;gap:12px 24px;align-items:center;justify-content:space-between;margin-bottom:18px">@csrf<p style="margin:0">Schools marked "Console" come from the Viteschool console. Change their name and contact details there. {{ $seen ? 'Last brought in '.\Illuminate\Support\Carbon::parse($seen)->diffForHumans().'.' : 'Nothing has been brought in yet.' }}@if (\App\Models\Setting::read('console_problem')) <b>The last try did not work, so the website is showing its own copy.</b>@endif</p><button class="btn line">Bring in schools now</button></form>
+<form class="box" method="post" action="{{ route('admin.schools.refresh') }}" style="display:flex;flex-wrap:wrap;gap:12px 24px;align-items:center;justify-content:space-between;margin-bottom:18px">@csrf<p style="margin:0">The website shows the schools registered in the Viteschool console. Register a school there to add it, and change names and contact details there. {{ $seen ? 'Last brought in '.\Illuminate\Support\Carbon::parse($seen)->diffForHumans().'.' : 'Nothing has been brought in yet.' }}@if (\App\Models\Setting::read('console_problem')) <b>The last try did not work, so the website is showing its own copy.</b>@endif</p><button class="btn line">Bring in schools now</button></form>
 @endif
 <form class="bar" method="get"><input type="search" name="q" value="{{ request('q') }}" aria-label="Search" placeholder="Search">
 @if (request('show'))<input type="hidden" name="show" value="{{ request('show') }}">@endif
@@ -13,7 +13,7 @@
 <div class="tw">@if ($rows->isEmpty())<div class="empty">{{ request('q') || request('show') ? 'Nothing matches.' : 'Nothing here yet. Add the first '.$type['one'].'.' }}</div>@else
 <table class="rows"><thead><tr><th>{{ $type['key'] === 'products' ? 'App' : ucfirst($type['one']) }}</th>@foreach ($type['columns'] as $l)<th>{{ $l }}</th>@endforeach<th>Status</th><th></th></tr></thead>
 @foreach ($rows as $r)
-<tr><td><a class="t" href="{{ route('admin.edit', [$type['key'], $r->id]) }}">{{ data_get($r, $type['title']) }}</a>@if ($r instanceof \App\Models\School && $r->console_id)<br><small>Console{{ $r->console_listed ? '' : ', no longer listed there, so hidden' }}</small>@endif</td>
+<tr><td><a class="t" href="{{ route('admin.edit', [$type['key'], $r->id]) }}">{{ data_get($r, $type['title']) }}</a>@if ($r instanceof \App\Models\School && \App\Support\ConsoleSchools::on() && ($r->console_id || ! $r->console_listed))<br><small>{{ $r->console_listed ? 'Console' : 'Not on the console\'s list, so hidden' }}</small>@endif</td>
 @foreach ($type['columns'] as $c => $l)
 @php($v = data_get($r, $c))
 <td class="x">@if ($c === 'image')<img class="thumb" src="{{ \App\Support\Text::upload($v) }}" alt="">@elseif ($v instanceof \DateTimeInterface){{ $v->format('j M Y') }}@elseif ($c === 'status'){{ \App\Models\Product::STATUSES[$v] ?? $v }}@elseif ($c === 'platform'){{ $r->platformName() }}@elseif (filled($v))<span class="clip">{{ $v }}</span>@endif</td>

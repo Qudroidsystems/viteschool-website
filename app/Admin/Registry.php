@@ -223,7 +223,7 @@ class Registry
                 'notify_email' => ['label' => 'Send new enquiries to', 'help' => 'Needs the mail settings in the .env file. Enquiries are always saved here as well.', 'rules' => 'nullable|email|max:255'],
             ],
             'Console' => [
-                'console_url' => ['type' => 'url', 'label' => 'Console address', 'help' => 'When the console is running, put its address here. The website then shows the schools registered there, and a link to it appears in this menu. The address itself never shows on the website.'],
+                'console_url' => ['type' => 'url', 'label' => 'Console address', 'help' => 'When the console is running, put its address here. The website then shows only the schools registered there, and a link to it appears in this menu. The address itself never shows on the website.'],
             ],
             'Search engines' => [
                 'meta_description' => ['type' => 'textarea', 'label' => 'Description of the site', 'help' => 'About 150 characters, shown under the site name in Google.'],

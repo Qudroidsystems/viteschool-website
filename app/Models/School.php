@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Models\Concerns\SiteRecord;
+use App\Support\ConsoleSchools;
 use Illuminate\Database\Eloquent\Model;
 
 class School extends Model
@@ -17,10 +18,10 @@ class School extends Model
 
     protected $attributes = ['console_listed' => true];
 
-    /** Shown here, and still on the console's list if it came from there. */
+    /** Shown here, and on the console's list when there is a console. */
     public function scopeLive($q): void
     {
-        $q->where('schools.is_published', true)->where('schools.console_listed', true);
+        $q->where('schools.is_published', true)->when(ConsoleSchools::on(), fn ($q) => $q->where('schools.console_listed', true));
     }
 
     protected static function booted(): void
