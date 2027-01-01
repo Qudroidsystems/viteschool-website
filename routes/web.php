@@ -15,6 +15,13 @@ Route::controller(SiteController::class)->group(function () {
     Route::get('/download/{download}', 'download')->name('download')->whereNumber('download');
     Route::get('/schools', 'schools')->name('schools');
     Route::get('/schools/{school:slug}', 'school')->name('school');
+    Route::get('/for/{who}', 'who')->name('for');
+    Route::view('/offline-exams', 'site.offline')->name('offline');
+    Route::view('/getting-started', 'site.start')->name('start');
+    Route::view('/data-safety', 'site.safety')->name('safety');
+    Route::get('/editions', 'editions')->name('editions');
+    Route::get('/help', 'help')->name('help');
+    Route::get('/help/{guide:slug}', 'guide')->name('guide');
     Route::get('/pricing', 'pricing')->name('pricing');
     Route::get('/news', 'news')->name('news');
     Route::get('/news/{post:slug}', 'post')->name('post');

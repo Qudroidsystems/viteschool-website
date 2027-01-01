@@ -367,6 +367,39 @@ class SiteTest extends TestCase
         $this->assertCount(1, Storage::disk('uploads')->allFiles());
     }
 
+    public function test_role_pages_help_and_information_pages(): void
+    {
+        foreach (array_keys(\App\Support\Roles::all()) as $who) {
+            $this->assertArrayHasKey($who, \App\Models\Feature::AUDIENCES);
+            $this->get("/for/$who")->assertOk()->assertSee('What you can use')->assertSee('How to do it');
+        }
+        $this->get('/for/nobody')->assertNotFound();
+        foreach (['offline-exams', 'getting-started', 'data-safety', 'editions', 'help'] as $p) {
+            $this->get("/$p")->assertOk();
+            $this->get('/sitemap.xml')->assertSee("/$p<", false);
+        }
+        $this->assertSame(10, \App\Models\Guide::count());
+        foreach (\App\Models\Guide::all() as $g) {
+            $this->assertSame([], array_diff($g->audiences, array_keys(\App\Models\Feature::AUDIENCES)));
+            $this->get("/help/$g->slug")->assertOk()->assertSee($g->title)->assertSee('<ol>', false);
+        }
+        $g = \App\Models\Guide::first();
+        $g->update(['title' => 'Ours now', 'is_published' => false]);
+        $this->get("/help/$g->slug")->assertNotFound();
+        $this->get('/help')->assertDontSee('Ours now');
+
+        // Running the update again keeps the edit, and leaves an emptied console address empty
+        Setting::put('content_version', '6');
+        Setting::put('console_url', null);
+        \App\Support\ContentUpdate::run();
+        $this->assertSame('Ours now', $g->fresh()->title);
+        $this->assertSame(10, \App\Models\Guide::count());
+        $this->assertEmpty(Setting::read('console_url'));
+
+        $this->actingAs($this->admin())->post('/admin/manage/guides', ['title' => 'Print a slip', 'audiences' => ['teachers'], 'body' => '1. Press <b>print</b>', 'is_published' => 1])->assertSessionHasNoErrors();
+        $this->get('/help/print-a-slip')->assertOk()->assertDontSee('<b>print</b>', false);
+    }
+
     public function test_console_link_is_only_in_the_admin_menu(): void
     {
         $this->actingAs($this->admin())->post('/admin/settings', ['console_url' => 'https://console.example.com'])->assertSessionHas('ok');

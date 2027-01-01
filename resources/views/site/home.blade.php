@@ -75,6 +75,7 @@
     </div>
     @endforeach
     <div class="btns"><a class="btn line" href="{{ route('features') }}">See all {{ $featureCount }} features</a></div>
+    <p class="rolelinks">Read more for @foreach (\App\Support\Roles::all() as $k => $r)<a href="{{ route('for', $k) }}">{{ \Illuminate\Support\Str::lcfirst($r['menu']) }}</a>{{ $loop->last ? '.' : ($loop->remaining === 1 ? ' and ' : ', ') }}@endforeach</p>
 </div></section>
 @endif
 
@@ -117,6 +118,11 @@
         <div><h3>During the exam</h3><p>Watch every student live. If the Wi-Fi drops they keep writing, and if the power goes you can pause every clock.</p></div>
         <div><h3>After the exam</h3><p>Connect to the internet and upload. Results appear on the portal like any online exam.</p></div>
     </div>
+</div></section>
+
+<section class="band pale"><div class="wrap">
+    <h2>Before you decide</h2>
+    <ul class="guides">@foreach ([['start', 'list-checks', 'Getting started', 'What happens between the first call and the first report card.'], ['safety', 'shield-check', 'Data safety', 'Who can see what, and how records are kept and backed up.'], ['editions', 'layers', 'Which edition?', 'Two ways of recording scores, and how to tell which is yours.'], ['help', 'book-open', 'Help guides', 'Read how everyday jobs are done before you buy.']] as [$r, $i, $t, $l])<li><a href="{{ route($r) }}">{{ Icons::svg($i, 28) }}<h3>{{ $t }}</h3><p>{{ $l }}</p></a></li>@endforeach</ul>
 </div></section>
 
 @if ($testimonials->isNotEmpty())

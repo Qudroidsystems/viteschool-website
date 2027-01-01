@@ -6,6 +6,7 @@ use App\Models\Download;
 use App\Models\Faq;
 use App\Models\Feature;
 use App\Models\FeatureGroup;
+use App\Models\Guide;
 use App\Models\Lead;
 use App\Models\Page;
 use App\Models\Plan;
@@ -15,6 +16,7 @@ use App\Models\School;
 use App\Models\Setting;
 use App\Models\Testimonial;
 use App\Support\ConsoleSchools;
+use App\Support\Roles;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
@@ -126,6 +128,40 @@ class SiteController extends Controller
         ]);
     }
 
+    /** One page for each kind of user. */
+    public function who(string $who)
+    {
+        $roles = Roles::all();
+        abort_unless(isset($roles[$who]), 404);
+
+        return view('site.who', [
+            'who' => $who,
+            'role' => $roles[$who],
+            'others' => array_diff_key($roles, [$who => 1]),
+            'features' => Feature::live()->whereJsonContains('audiences', $who)->whereHas('group', fn ($q) => $q->live())->with('group')->get()
+                ->sortBy(fn ($f) => [$f->group->sort, $f->sort, $f->id])->values(),
+            'guides' => Guide::live()->sorted()->whereJsonContains('audiences', $who)->limit(4)->get(),
+        ]);
+    }
+
+    public function editions()
+    {
+        return view('site.editions', ['products' => Product::live()->get()->keyBy('slug')]);
+    }
+
+    public function help()
+    {
+        return view('site.help', ['guides' => Guide::live()->sorted()->get(), 'faqs' => Faq::live()->sorted()->get()]);
+    }
+
+    public function guide(Guide $guide)
+    {
+        abort_unless($guide->is_published, 404);
+
+        return view('site.guide', ['guide' => $guide, 'others' => Guide::live()->sorted()->whereKeyNot($guide->id)->get()
+            ->sortByDesc(fn ($g) => count(array_intersect($g->audiences ?? [], $guide->audiences ?? [])))->take(4)->values()]);
+    }
+
     public function pricing()
     {
         $plans = Plan::live()->sorted()->get();
@@ -224,7 +260,10 @@ class SiteController extends Controller
 
     public function sitemap()
     {
-        $urls = collect([route('home'), route('features'), route('apps'), route('schools'), route('contact')])
+        $urls = collect([route('home'), route('features'), route('apps'), route('schools'), route('contact'),
+            route('offline'), route('start'), route('safety'), route('editions'), route('help')])
+            ->merge(array_map(fn ($w) => route('for', $w), array_keys(Roles::all())))
+            ->merge(Guide::live()->get()->map(fn ($g) => route('guide', $g->slug)))
             ->merge(Product::live()->get()->map(fn ($p) => route('app', $p->slug)))
             ->merge(School::live()->get()->map(fn ($s) => route('school', $s->slug)))
             ->merge(Post::live()->get()->map(fn ($p) => route('post', $p->slug)))
