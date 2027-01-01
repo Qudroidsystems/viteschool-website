@@ -83,7 +83,7 @@ class Registry
             ],
             'downloads' => [
                 'model' => Models\Download::class, 'one' => 'download', 'many' => 'Downloads', 'icon' => 'download',
-                'intro' => 'Where people get each app: a store link, a file link, or a file you upload here.',
+                'intro' => 'Where people get each app: a store link, a file link, or a file uploaded in the website\'s own admin.',
                 'title' => 'product.name', 'columns' => ['platform' => 'Platform', 'version' => 'Version', 'hits' => 'Downloads'], 'with' => ['product'], 'search' => ['version', 'platform'],
                 'fields' => [
                     'product_id' => ['type' => 'select', 'label' => 'App', 'options' => fn () => Models\Product::sorted()->pluck('name', 'id')->all(), 'rules' => 'required|exists:products,id', 'half' => true],
