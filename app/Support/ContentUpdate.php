@@ -5,6 +5,7 @@ namespace App\Support;
 use App\Models\Faq;
 use App\Models\Feature;
 use App\Models\FeatureGroup;
+use App\Models\Page;
 use App\Models\Post;
 use App\Models\Product;
 use App\Models\School;
@@ -17,7 +18,7 @@ use Illuminate\Support\Facades\DB;
  */
 class ContentUpdate
 {
-    private const LATEST = 3;
+    private const LATEST = 4;
 
     public static function run(): bool
     {
@@ -29,7 +30,10 @@ class ContentUpdate
             if ($done < 2) {
                 self::december2026();
             }
-            self::graduatesGallery();
+            if ($done < 3) {
+                self::graduatesGallery();
+            }
+            self::termsDraft();
             Setting::put('content_version', (string) self::LATEST);
         });
 
@@ -142,6 +146,46 @@ class ContentUpdate
         if ($post && ! str_contains($post->body, 'Graduates gallery')) {
             $post->update(['body' => str_replace($line, $line."\n- **Graduates gallery:** show each graduating set on the school's website, searchable by name, class and year.", $post->body)]);
         }
+    }
+
+    /** A terms page to check and publish. It stays hidden until someone shows it in the admin portal. */
+    private static function termsDraft(): void
+    {
+        Page::firstOrCreate(['slug' => 'terms'], ['title' => 'Terms of use', 'is_published' => false, 'body' => <<<'MD'
+This is a draft. Read it, correct it and have it checked before you show it.
+
+## About these terms
+
+These terms cover this website, which is run by [Qudroid Systems](https://qudroids.com/). A school's use of its portal is covered by its own agreement with us.
+
+## Using this website
+
+Use the website lawfully. Do not try to break into it, overload it or send false enquiries.
+
+## School portals
+
+Each school gives out its own logins and decides who can use its portal. Keep your password private, and ask your school if you cannot sign in or if a record is wrong.
+
+## Apps and downloads
+
+Install our apps only from the links on this website or from your school. Apps marked "In testing" may change and may have faults.
+
+## Testimonials
+
+When you send a testimonial, you confirm that it is true and that we may show it with the name, role and photo you provide. Contact us to have it removed.
+
+## Names, logos and content
+
+School names and logos belong to the schools. The other words, pictures and software on this website belong to Qudroid Systems or are used with permission.
+
+## Other websites
+
+We link to school portals and other websites. Their owners are responsible for what they show.
+
+## Changes and questions
+
+We may update these terms, and the current version will be on this page. [Contact us](/contact) with any question.
+MD]);
     }
 
     /** Sets each field to its new value only where it still holds the old one. */

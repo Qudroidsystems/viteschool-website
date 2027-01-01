@@ -1,4 +1,4 @@
 User-agent: *
 Disallow: /admin
 Disallow: /share
-Sitemap: https://viteschool.ng/sitemap.xml
+Sitemap: https://viteschools.ng/sitemap.xml

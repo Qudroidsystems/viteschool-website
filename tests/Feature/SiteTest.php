@@ -222,6 +222,20 @@ class SiteTest extends TestCase
         $this->get('/features')->assertSee('Graduates gallery');
     }
 
+    public function test_terms_draft_is_added_hidden_and_keeps_edits(): void
+    {
+        $terms = \App\Models\Page::where('slug', 'terms')->first();
+        $this->assertFalse($terms->is_published);
+        $this->get('/p/terms')->assertNotFound();
+
+        $terms->update(['body' => 'Our own terms', 'is_published' => true]);
+        \App\Models\Feature::where('title', 'Graduates gallery')->delete();
+        Setting::put('content_version', '3');
+        $this->assertTrue(ContentUpdate::run());
+        $this->get('/p/terms')->assertOk()->assertSee('Our own terms');
+        $this->assertSame(0, \App\Models\Feature::where('title', 'Graduates gallery')->count());
+    }
+
     public function test_console_link_is_only_in_the_admin_menu(): void
     {
         $this->actingAs($this->admin())->post('/admin/settings', ['console_url' => 'https://console.example.com'])->assertSessionHas('ok');
