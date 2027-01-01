@@ -14,6 +14,7 @@ use App\Models\Post;
 use App\Models\Product;
 use App\Models\School;
 use App\Models\Setting;
+use App\Models\TeamMember;
 use App\Models\Testimonial;
 use App\Support\ConsoleSchools;
 use App\Support\Roles;
@@ -186,7 +187,7 @@ class SiteController extends Controller
     {
         abort_unless($page->is_published, 404);
 
-        return view('site.page', compact('page'));
+        return view('site.page', ['page' => $page, 'team' => $page->slug === 'about' ? TeamMember::live()->sorted()->get() : null]);
     }
 
     public function contact()

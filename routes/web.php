@@ -46,6 +46,8 @@ Route::prefix('admin')->group(function () {
         Route::middleware('admin:owner')->group(function () {
             Route::get('settings', [DashboardController::class, 'settings'])->name('settings');
             Route::post('settings', [DashboardController::class, 'saveSettings']);
+            Route::post('settings/console', [DashboardController::class, 'connectConsole'])->name('console.connect');
+            Route::delete('settings/console', [DashboardController::class, 'disconnectConsole'])->name('console.disconnect');
         });
 
         Route::get('enquiries', [LeadController::class, 'index'])->name('leads');

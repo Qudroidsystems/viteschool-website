@@ -9,6 +9,7 @@ use App\Models\Lead;
 use App\Models\School;
 use App\Models\Setting;
 use App\Models\Testimonial;
+use App\Support\ConsoleKey;
 use Illuminate\Http\Request;
 
 class DashboardController extends Controller
@@ -41,20 +42,23 @@ class DashboardController extends Controller
 
     public function saveSettings(Request $request)
     {
-        $rules = [];
-        foreach (Registry::settings() as $fields) {
-            foreach ($fields as $name => $f) {
-                $rules[$name] = $f['rules'] ?? match ($f['type'] ?? 'text') {
-                    'url' => 'nullable|url:http,https|max:255',
-                    'textarea' => 'nullable|string|max:1000',
-                    default => 'nullable|string|max:255',
-                };
-            }
-        }
-        foreach ($request->validate($rules) as $key => $value) {
+        foreach ($request->validate(Registry::settingRules()) as $key => $value) {
             Setting::put($key, $value);
         }
 
         return back()->with('ok', 'Settings saved.');
+    }
+
+    /** Shown once. Making another one ends the connection that used the last. */
+    public function connectConsole()
+    {
+        return back()->with('code', ConsoleKey::newCode());
+    }
+
+    public function disconnectConsole()
+    {
+        ConsoleKey::forget();
+
+        return back()->with('ok', 'The console can no longer change this website.');
     }
 }

@@ -83,7 +83,7 @@ class Registry
             ],
             'downloads' => [
                 'model' => Models\Download::class, 'one' => 'download', 'many' => 'Downloads', 'icon' => 'download',
-                'intro' => 'Where people get each app: a store link, a file link, or a file you upload here.',
+                'intro' => 'Where people get each app: a store link, a file link, or a file uploaded in the website\'s own admin.',
                 'title' => 'product.name', 'columns' => ['platform' => 'Platform', 'version' => 'Version', 'hits' => 'Downloads'], 'with' => ['product'], 'search' => ['version', 'platform'],
                 'fields' => [
                     'product_id' => ['type' => 'select', 'label' => 'App', 'options' => fn () => Models\Product::sorted()->pluck('name', 'id')->all(), 'rules' => 'required|exists:products,id', 'half' => true],
@@ -137,7 +137,7 @@ class Registry
                 'title' => 'name', 'columns' => ['price' => 'Price', 'period' => 'Per'], 'search' => ['name'],
                 'fields' => [
                     'name' => ['label' => 'Name', 'rules' => 'required|string|max:255'],
-                    'price' => ['label' => 'Price', 'help' => 'For example ₦50,000. Leave empty for "Ask us".', 'half' => true],
+                    'price' => ['label' => 'Price', 'help' => 'For example ₦50,000. This is a public price, not one school\'s own charge. Leave empty for "Ask us".', 'half' => true],
                     'period' => ['label' => 'Per', 'help' => 'For example per term.', 'half' => true],
                     'summary' => ['label' => 'Who it suits'],
                     'includes' => ['type' => 'textarea', 'label' => 'What is included', 'help' => 'One point per line.', 'rules' => 'nullable|string|max:4000'],
@@ -182,6 +182,18 @@ class Registry
                     'sort' => $sort, 'is_published' => $published,
                 ],
             ],
+            'team' => [
+                'model' => Models\TeamMember::class, 'one' => 'person', 'many' => 'Team', 'icon' => 'user-round',
+                'intro' => 'People shown on the About page. The section stays hidden until someone is added. Ask each person before you show their photo.',
+                'title' => 'name', 'columns' => ['role' => 'Role'], 'search' => ['name', 'role'],
+                'fields' => [
+                    'name' => ['label' => 'Name', 'rules' => 'required|string|max:255', 'half' => true],
+                    'role' => ['label' => 'Role', 'help' => 'For example Founder or School support.', 'half' => true],
+                    'photo' => ['type' => 'image', 'label' => 'Photo'],
+                    'bio' => ['type' => 'textarea', 'label' => 'A few words about them', 'rules' => 'nullable|string|max:600'],
+                    'sort' => $sort, 'is_published' => $published,
+                ],
+            ],
             'pages' => [
                 'model' => Models\Page::class, 'one' => 'page', 'many' => 'Pages', 'icon' => 'file-text',
                 'intro' => 'Extra pages such as About us and Privacy policy. Shown pages are linked at the bottom of the site.',
@@ -222,10 +234,13 @@ class Registry
         return [
             'Contact details' => [
                 'phone' => ['label' => 'Phone'],
-                'whatsapp' => ['label' => 'WhatsApp number', 'help' => 'With country code, for example 2348012345678. Leave empty to hide the WhatsApp button.'],
-                'email' => ['label' => 'Email', 'rules' => 'nullable|email|max:255'],
-                'address' => ['label' => 'Address'],
+                'whatsapp' => ['label' => 'WhatsApp number', 'help' => 'For example 08012345678 or 2348012345678. Leave empty to hide the WhatsApp links.'],
+                'email' => ['label' => 'Support email', 'rules' => 'nullable|email|max:255'],
+                'address' => ['label' => 'Office address'],
                 'hours' => ['label' => 'Opening hours'],
+            ],
+            'Company' => [
+                'company_story' => ['type' => 'markdown', 'label' => 'Company story', 'help' => 'How the company began, who it serves and what it cares about. Shown on the About page. Leave empty to hide it.', 'rules' => 'nullable|string|max:20000'],
             ],
             'Home page' => [
                 'hero_title' => ['label' => 'Headline'],
@@ -249,5 +264,21 @@ class Registry
                 'youtube' => ['type' => 'url', 'label' => 'YouTube'],
             ],
         ];
+    }
+
+    public static function settingRules(): array
+    {
+        $rules = [];
+        foreach (self::settings() as $fields) {
+            foreach ($fields as $name => $f) {
+                $rules[$name] = $f['rules'] ?? match ($f['type'] ?? 'text') {
+                    'url' => 'nullable|url:http,https|max:255',
+                    'textarea' => 'nullable|string|max:1000',
+                    default => 'nullable|string|max:255',
+                };
+            }
+        }
+
+        return $rules;
     }
 }

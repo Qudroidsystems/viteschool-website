@@ -11,11 +11,7 @@ class LeadController extends Controller
 {
     private function query(Request $request)
     {
-        $q = trim((string) $request->query('q'));
-
-        return Lead::latest()
-            ->when(isset(Lead::STATUSES[$request->query('status')]), fn ($w) => $w->where('status', $request->query('status')))
-            ->when($q !== '', fn ($w) => $w->where(fn ($x) => $x->where('name', 'like', "%$q%")->orWhere('school', 'like', "%$q%")->orWhere('phone', 'like', "%$q%")->orWhere('email', 'like', "%$q%")));
+        return Lead::search((string) $request->query('q'), (string) $request->query('status'));
     }
 
     public function index(Request $request)

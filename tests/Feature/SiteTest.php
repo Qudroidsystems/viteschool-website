@@ -400,6 +400,143 @@ class SiteTest extends TestCase
         $this->get('/help/print-a-slip')->assertOk()->assertDontSee('<b>print</b>', false);
     }
 
+    /** A signed call, made the way the console makes it. */
+    private function console(array $body, ?string $key = null, array $change = [])
+    {
+        $json = json_encode($body);
+        $h = $change + ['X-Console-Time' => (string) time(), 'X-Console-Nonce' => \Illuminate\Support\Str::random(32)];
+        $h += ['X-Console-Signature' => \App\Support\ConsoleKey::sign($key ?? \App\Support\ConsoleKey::read() ?? 'none', 'POST', 'api/console/site', $h['X-Console-Time'], $h['X-Console-Nonce'], $json)];
+
+        return $this->call('POST', '/api/console/site', [], [], [], $this->transformHeadersToServerVars($h + ['Accept' => 'application/json', 'Content-Type' => 'application/json']), $json);
+    }
+
+    public function test_only_the_console_can_use_the_console_address(): void
+    {
+        $this->console(['do' => 'describe'])->assertStatus(503)->assertJson(['code' => 'not_connected']);
+        $owner = $this->admin();
+        $this->actingAs($owner)->from('/admin/settings')->post('/admin/settings/console')->assertSessionHas('code');
+        $code = session('code');
+        $data = json_decode(base64_decode(strtr(substr($code, 5), '-_', '+/')), true);
+        $this->assertSame([url('/'), \App\Support\ConsoleKey::read()], [$data['u'], $data['k']]);
+        $this->assertStringNotContainsString($data['k'], Setting::read('console_key'));
+        $this->get('/admin/settings')->assertOk()->assertSee($code);
+        $this->get('/admin/settings')->assertOk()->assertDontSee($code);
+
+        $this->console(['do' => 'describe'])->assertOk();
+        $this->console(['do' => 'describe'], 'another key')->assertStatus(401)->assertJson(['code' => 'bad_key']);
+        $this->console(['do' => 'describe'], null, ['X-Console-Time' => (string) (time() - 3600)])->assertStatus(401)->assertJson(['code' => 'clock']);
+        $again = ['X-Console-Nonce' => str_repeat('n', 32)];
+        $this->console(['do' => 'describe'], null, $again)->assertOk();
+        $this->console(['do' => 'describe'], null, $again)->assertStatus(401)->assertJson(['code' => 'replayed']);
+        $this->postJson('/api/console/site', ['do' => 'describe'])->assertStatus(401);
+        $this->console(['do' => 'drop'])->assertStatus(422)->assertJson(['code' => 'unknown']);
+
+        $this->delete('/admin/settings/console')->assertSessionHas('ok');
+        $this->console(['do' => 'describe'], $data['k'])->assertStatus(503);
+        $this->actingAs($this->admin('editor'))->post('/admin/settings/console')->assertForbidden();
+    }
+
+    public function test_the_console_manages_the_content(): void
+    {
+        Storage::fake('uploads');
+        \App\Support\ConsoleKey::newCode();
+        $about = $this->console(['do' => 'describe'])->assertOk()->json();
+        $types = collect($about['types'])->keyBy('key');
+        $this->assertFalse($types->has('users'));
+        $this->assertFalse($types['schools']['can_add']);
+        $this->assertNotContains('name', array_column($types['schools']['fields'], 'name'));
+        $this->assertStringNotContainsString('console_', json_encode($about['settings']));
+        foreach ($types as $key => $t) {
+            $rows = $this->console(['do' => 'list', 'type' => $key])->assertOk()->json('rows');
+            if ($rows) {
+                // Saving a record as it was read changes nothing
+                $r = $this->console(['do' => 'get', 'type' => $key, 'id' => $rows[0]['id']])->assertOk()->json('record');
+                $this->console(['do' => 'save', 'type' => $key, 'id' => $r['id'], 'values' => $r['values'], 'seen' => $r['updated_at']])->assertOk();
+                $this->assertSame($r['values'], $this->console(['do' => 'get', 'type' => $key, 'id' => $r['id']])->json('record.values'), $key);
+            }
+        }
+
+        // A draft stays private until it is switched on
+        $png = base64_encode(file_get_contents(public_path('favicon.png')));
+        $id = $this->console(['do' => 'save', 'type' => 'posts', 'id' => null, 'values' => ['title' => 'Written in the console', 'body' => 'Hello'], 'images' => ['image' => ['data' => $png]]])->assertOk()->json('id');
+        $image = \App\Models\Post::find($id)->image;
+        Storage::disk('uploads')->assertExists($image);
+        $this->get('/news/written-in-the-console')->assertNotFound();
+        $this->console(['do' => 'switch', 'type' => 'posts', 'id' => $id, 'on' => true])->assertOk();
+        $this->get('/news/written-in-the-console')->assertOk()->assertSee('Hello');
+
+        // Only what is sent changes, and bad values are refused by field
+        $this->console(['do' => 'save', 'type' => 'posts', 'id' => $id, 'values' => ['summary' => 'Short'], 'remove' => ['image']])->assertOk();
+        $post = \App\Models\Post::find($id);
+        $this->assertSame(['Short', 'Hello', null, true], [$post->summary, $post->body, $post->image, $post->is_published]);
+        Storage::disk('uploads')->assertMissing($image);
+        $this->console(['do' => 'save', 'type' => 'posts', 'id' => $id, 'values' => ['title' => '']])->assertStatus(422)->assertJsonPath('code', 'invalid')->assertJsonStructure(['errors' => ['title']]);
+        $this->console(['do' => 'save', 'type' => 'posts', 'id' => $id, 'values' => [], 'images' => ['image' => ['data' => base64_encode('<?php echo 1;')]]])->assertStatus(422)->assertJsonStructure(['errors' => ['image']]);
+        $this->console(['do' => 'save', 'type' => 'posts', 'id' => $id, 'values' => [], 'seen' => '2020-01-01T00:00:00+00:00'])->assertStatus(409);
+
+        // The pricing page appears once a plan is shown
+        $this->get('/pricing')->assertNotFound();
+        $this->console(['do' => 'save', 'type' => 'plans', 'values' => ['name' => 'Standard', 'price' => '₦1,500', 'period' => 'student, per term', 'is_published' => true]])->assertOk();
+        $this->get('/pricing')->assertOk()->assertSee('₦1,500');
+
+        $this->console(['do' => 'delete', 'type' => 'posts', 'id' => $id])->assertOk();
+        $this->console(['do' => 'get', 'type' => 'posts', 'id' => $id])->assertStatus(404)->assertJsonPath('code', 'missing');
+
+        // Schools are registered in the console, and accounts cannot be reached at all
+        $school = \App\Models\School::first();
+        $this->console(['do' => 'save', 'type' => 'schools', 'id' => $school->id, 'values' => ['name' => 'Changed', 'uses' => 'Results']])->assertOk();
+        $this->assertSame([$school->name, 'Results'], [$school->fresh()->name, $school->fresh()->uses]);
+        $this->console(['do' => 'save', 'type' => 'schools', 'values' => ['uses' => 'x']])->assertStatus(422);
+        $this->console(['do' => 'delete', 'type' => 'schools', 'id' => $school->id])->assertStatus(422);
+        $this->console(['do' => 'list', 'type' => 'users'])->assertStatus(422);
+    }
+
+    public function test_the_console_manages_settings_and_enquiries(): void
+    {
+        \App\Support\ConsoleKey::newCode();
+        Setting::put('console_url', 'https://console.test.ng');
+        $this->assertArrayNotHasKey('console_url', $this->console(['do' => 'settings'])->assertOk()->json('values'));
+        $this->console(['do' => 'save_settings', 'values' => ['hours' => 'Monday to Friday', 'console_url' => 'https://bad.ng', 'console_key' => 'x']])->assertOk()->assertJsonPath('values.hours', 'Monday to Friday');
+        $this->assertSame('https://console.test.ng', Setting::read('console_url'));
+        $this->assertNotNull(\App\Support\ConsoleKey::read());
+        $this->console(['do' => 'save_settings', 'values' => ['email' => 'nope']])->assertStatus(422);
+
+        $this->post('/contact', ['kind' => 'demo', 'name' => 'Ada', 'phone' => '08030000000', 'school' => 'Star'])->assertRedirect();
+        $id = $this->console(['do' => 'enquiries', 'status' => 'new', 'q' => 'star'])->assertOk()->assertJsonPath('totals.new', 1)->json('rows.0.id');
+        $this->console(['do' => 'save_enquiry', 'id' => $id, 'status' => 'demo', 'notes' => 'Tuesday'])->assertOk()->assertJsonPath('enquiry.notes', 'Tuesday');
+        $this->console(['do' => 'save_enquiry', 'id' => $id, 'status' => 'nope'])->assertStatus(422);
+        $this->console(['do' => 'delete_enquiry', 'id' => $id])->assertOk();
+        $this->console(['do' => 'enquiry', 'id' => $id])->assertStatus(404);
+    }
+
+    public function test_company_details_from_the_console_show_only_when_filled(): void
+    {
+        Storage::fake('uploads');
+        \App\Support\ConsoleKey::newCode();
+        foreach (['phone', 'whatsapp', 'email', 'address', 'hours', 'company_story'] as $k) {
+            Setting::put($k, null);
+        }
+        $this->get('/p/about')->assertOk()->assertDontSee('Our story')->assertDontSee('The people')->assertDontSee('Where to find us');
+        $this->get('/contact')->assertDontSee('wa.me')->assertDontSee('mailto:')->assertDontSee('<dt>', false);
+
+        $about = $this->console(['do' => 'describe'])->json();
+        $settings = collect($about['settings'])->flatMap(fn ($g) => array_column($g['fields'], 'kind', 'name'));
+        $this->assertSame('markdown', $settings['company_story']);
+        $this->assertTrue(collect($about['types'])->pluck('key')->contains('team'));
+
+        $story = 'We began with **one school**. '.str_repeat('It grew. ', 300);
+        $this->console(['do' => 'save_settings', 'values' => ['company_story' => $story.'<script>x</script>', 'email' => 'help@example.ng', 'whatsapp' => '0803 000 0000', 'address' => '1 Example Road', 'hours' => 'Monday to Friday']])->assertOk();
+        $this->console(['do' => 'save', 'type' => 'team', 'values' => ['name' => 'Ada Obi', 'role' => 'Founder'], 'images' => ['photo' => ['data' => base64_encode(file_get_contents(public_path('favicon.png')))]]])->assertOk();
+        $this->console(['do' => 'save', 'type' => 'team', 'values' => ['name' => 'Hidden Person', 'is_published' => false]])->assertOk();
+
+        $this->get('/p/about')->assertSee('Our story')->assertSee('<strong>one school</strong>', false)->assertDontSee('<script>x', false)
+            ->assertSee('Ada Obi')->assertDontSee('Hidden Person')->assertSee('1 Example Road')->assertSee('Monday to Friday');
+        $this->get('/contact')->assertSee('mailto:help@example.ng', false)->assertSee('wa.me/2348030000000', false)->assertSee('1 Example Road');
+        foreach (['08030000000', '+234 803 000 0000', '+234 (0)803 000 0000', '002348030000000'] as $n) {
+            $this->assertSame('2348030000000', \App\Support\Text::whatsapp($n));
+        }
+    }
+
     public function test_console_link_is_only_in_the_admin_menu(): void
     {
         $this->actingAs($this->admin())->post('/admin/settings', ['console_url' => 'https://console.example.com'])->assertSessionHas('ok');

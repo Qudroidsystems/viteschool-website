@@ -8,7 +8,7 @@
 <div class="band"><div class="wrap split" id="ask">
 <dl class="facts tiles one" style="margin:0">
 @if ($v = Setting::read('phone'))<div>{{ Icons::svg('phone', 24) }}<dt>Phone</dt><dd><a href="tel:{{ preg_replace('/[^0-9+]/', '', $v) }}">{{ $v }}</a></dd></div>@endif
-@if ($v = preg_replace('/\D/', '', (string) Setting::read('whatsapp')))<div>{{ Icons::svg('messages-square', 24) }}<dt>WhatsApp</dt><dd><a href="https://wa.me/{{ $v }}">Start a chat</a></dd></div>@endif
+@if ($v = \App\Support\Text::whatsapp(Setting::read('whatsapp')))<div>{{ Icons::svg('messages-square', 24) }}<dt>WhatsApp</dt><dd><a href="https://wa.me/{{ $v }}">Start a chat</a></dd></div>@endif
 @if ($v = Setting::read('email'))<div>{{ Icons::svg('mail', 24) }}<dt>Email</dt><dd><a href="mailto:{{ $v }}">{{ $v }}</a></dd></div>@endif
 @if ($v = Setting::read('address'))<div>{{ Icons::svg('map-pin', 24) }}<dt>Address</dt><dd>{{ $v }}</dd></div>@endif
 @if ($v = Setting::read('hours'))<div>{{ Icons::svg('clock', 24) }}<dt>Open</dt><dd>{{ $v }}</dd></div>@endif
