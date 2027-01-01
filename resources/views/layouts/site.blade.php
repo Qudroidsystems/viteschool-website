@@ -26,6 +26,7 @@
 @yield('head')
 </head>
 <body>
+<div class="progress" aria-hidden="true"></div>
 <a class="skip" href="#main">Skip to content</a>
 @if ($site('notice'))<div class="notice">{{ $site('notice') }}</div>@endif
 <header class="head"><div class="wrap">
@@ -53,6 +54,7 @@
     </div>
     <div class="end"><span>© {{ date('Y') }} Vite Schools</span><a href="https://qudroids.com/" rel="noopener">Qudroid Systems</a></div>
 </div></footer>
+<a class="totop" href="#main" aria-label="Back to the top">{{ \App\Support\Icons::svg('chevron-down', 24) }}</a>
 <script src="{{ asset('js/site.js') }}?v={{ filemtime(public_path('js/site.js')) }}" onerror="document.documentElement.classList.remove('js')"></script>
 </body>
 </html>

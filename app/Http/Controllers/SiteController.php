@@ -30,6 +30,11 @@ class SiteController extends Controller
         ]);
     }
 
+    private function schoolList()
+    {
+        return School::live()->sorted()->with(['product' => fn ($q) => $q->live(), 'desktopProduct' => fn ($q) => $q->live()]);
+    }
+
     private function testimonials()
     {
         return Testimonial::live()->whereHas('school', fn ($q) => $q->live())->with('school')->orderByDesc('is_featured')->sorted();
@@ -48,7 +53,8 @@ class SiteController extends Controller
             'featureCount' => $features->count(),
             'products' => $this->products()->get(),
             'newFeatures' => $features->where('is_new', true)->values(),
-            'schools' => School::live()->sorted()->limit(12)->get(),
+            'ribbon' => $features->unique('feature_group_id')->merge($features->where('is_new', true))->merge($features)->unique('id')->take(14)->values(),
+            'schools' => $this->schoolList()->limit(12)->get(),
             'testimonials' => $this->testimonials()->limit(3)->get(),
             'faqs' => Faq::live()->sorted()->limit(6)->get(),
             'posts' => Post::live()->sorted()->limit(3)->get(),
@@ -75,7 +81,7 @@ class SiteController extends Controller
         return view('site.app', [
             'product' => $product,
             'others' => $this->products()->whereKeyNot($product->id)->get(),
-            'schools' => School::live()->sorted()->where(fn ($q) => $q->where('product_id', $product->id)->orWhere('desktop_product_id', $product->id))->get(),
+            'schools' => $this->schoolList()->where(fn ($q) => $q->where('product_id', $product->id)->orWhere('desktop_product_id', $product->id))->get(),
         ]);
     }
 
@@ -99,7 +105,7 @@ class SiteController extends Controller
     public function schools(Request $request)
     {
         return view('site.schools', [
-            'schools' => School::live()->sorted()->with(['product' => fn ($q) => $q->live(), 'desktopProduct' => fn ($q) => $q->live()])->get(),
+            'schools' => $this->schoolList()->get(),
             'testimonials' => $this->testimonials()->get(),
         ]);
     }
@@ -110,6 +116,7 @@ class SiteController extends Controller
 
         return view('site.school', [
             'school' => $school->load(['product' => fn ($q) => $q->live(), 'desktopProduct' => fn ($q) => $q->live()]),
+            'others' => $this->schoolList()->whereKeyNot($school->id)->limit(3)->get(),
             'testimonials' => $school->testimonials()->live()->orderByDesc('is_featured')->sorted()->get(),
         ]);
     }

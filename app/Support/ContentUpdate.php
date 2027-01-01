@@ -18,7 +18,7 @@ use Illuminate\Support\Facades\DB;
  */
 class ContentUpdate
 {
-    private const LATEST = 4;
+    private const LATEST = 5;
 
     public static function run(): bool
     {
@@ -33,7 +33,10 @@ class ContentUpdate
             if ($done < 3) {
                 self::graduatesGallery();
             }
-            self::termsDraft();
+            if ($done < 4) {
+                self::termsDraft();
+            }
+            self::schoolDetails();
             Setting::put('content_version', (string) self::LATEST);
         });
 
@@ -186,6 +189,27 @@ We link to school portals and other websites. Their owners are responsible for w
 
 We may update these terms, and the current version will be on this page. [Contact us](/contact) with any question.
 MD]);
+    }
+
+    /** Logos and contact details, as each school shows them on its own website in January 2027. */
+    private static function schoolDetails(): void
+    {
+        $details = [
+            'Topclass College' => [
+                'logo' => 'seed/schools/topclass-college.png', 'motto' => 'Developing the total child', 'location' => 'Ondo',
+                'address' => '39, Okegbala Street, Ondo', 'phone' => '08067706684', 'email' => 'info@topclasscollege.ng', 'website_url' => 'https://topclasscollege.ng',
+            ],
+            'CSS Kabba' => [
+                'logo' => 'seed/schools/css-kabba.png', 'motto' => 'Knowledge and virtue',
+                'address' => 'No. 1, Claret Avenue, Iludun Quarters, Olle Road, Kabba, Kogi State', 'phone' => '08039257337', 'email' => 'claretsecschools@yahoo.com', 'website_url' => 'https://csskabba.ng',
+            ],
+        ];
+        foreach ($details as $name => $fields) {
+            if ($school = School::where('name', $name)->first()) {
+                // Only fills what is still empty.
+                $school->update(array_filter($fields, fn ($field) => blank($school->$field), ARRAY_FILTER_USE_KEY));
+            }
+        }
     }
 
     /** Sets each field to its new value only where it still holds the old one. */

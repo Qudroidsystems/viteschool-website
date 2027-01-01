@@ -236,6 +236,21 @@ class SiteTest extends TestCase
         $this->assertSame(0, \App\Models\Feature::where('title', 'Graduates gallery')->count());
     }
 
+    public function test_school_logos_and_details_show_and_keep_edits(): void
+    {
+        foreach (['/', '/schools', '/schools/css-kabba'] as $url) {
+            $this->get($url)->assertOk()->assertSee('seed/schools/css-kabba.png')->assertSee('Knowledge and virtue');
+        }
+        $this->get('/schools/css-kabba')->assertSee('Claret Avenue')->assertSee('tel:08039257337')->assertSee('Other schools');
+
+        $school = \App\Models\School::where('slug', 'css-kabba')->first();
+        $school->update(['motto' => 'Our own motto', 'phone' => null]);
+        Setting::put('content_version', '4');
+        $this->assertTrue(ContentUpdate::run());
+        $this->assertSame('Our own motto', $school->fresh()->motto);
+        $this->assertSame('08039257337', $school->fresh()->phone);
+    }
+
     public function test_console_link_is_only_in_the_admin_menu(): void
     {
         $this->actingAs($this->admin())->post('/admin/settings', ['console_url' => 'https://console.example.com'])->assertSessionHas('ok');

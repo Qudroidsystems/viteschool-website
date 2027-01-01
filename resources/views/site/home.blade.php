@@ -9,6 +9,7 @@
     <div class="say">
         <h1>{{ Setting::read('hero_title', 'Run the whole school from one portal') }}</h1>
         <p class="lead">{{ Setting::read('hero_text') }}</p>
+        @if ($audiences->isNotEmpty())<p class="madefor"><span aria-hidden="true">Made for <b data-words="{{ $audiences->pluck('label')->map(fn ($l) => \Illuminate\Support\Str::lower($l))->values()->toJson() }}">{{ \Illuminate\Support\Str::lower($audiences->first()['label']) }}</b></span><span class="sr">Made for {{ \Illuminate\Support\Str::lower($audiences->pluck('label')->join(', ', ' and ')) }}</span></p>@endif
         <div class="btns"><a class="btn white" href="{{ route('contact') }}#ask">Ask for a demo</a><a class="btn ghost" href="{{ route('apps') }}">See the apps</a></div>
     </div>
     <div class="stage">
@@ -30,20 +31,32 @@
             </div>
         </div>
         @include('partials.device', ['kind' => 'parent', 'ping' => 'Report card is ready'])
+        <div class="chips" aria-hidden="true">
+            <div class="chip c1">{{ Icons::svg('wallet', 22) }}<span><b>₦85,000 received</b>School fees, first term</span></div>
+            <div class="chip c2">{{ Icons::svg('wifi-off', 22) }}<span><b>Exam still running</b>38 of 40 answered, no internet</span></div>
+        </div>
     </div>
 </div></section>
+
+@if ($ribbon->isNotEmpty())
+<div class="ribbon" id="ribbon"><div class="run">@foreach ([false, true] as $copy)<ul @if ($copy) aria-hidden="true" @endif>@foreach ($ribbon as $f)<li>{{ Icons::svg($f->icon, 22) }}{{ $f->title }}</li>@endforeach</ul>@endforeach</div><button type="button" aria-pressed="false">Pause</button></div>
+@endif
 
 @if ($schools->isNotEmpty())
 <section class="band"><div class="wrap">
     <h2>Schools using Vite Schools</h2>
-    <ul class="sch">
-    @foreach ($schools as $s)
-        <li>@include('partials.badge', ['school' => $s])<div><h3><a href="{{ route('school', $s->slug) }}">{{ $s->name }}</a></h3>@if ($s->location)<small>{{ $s->location }}</small>@endif</div></li>
-    @endforeach
-    </ul>
+    <p class="lead">Each school runs its own portal, under its own name and logo.</p>
+    <ul class="scards">@foreach ($schools as $s)<li>@include('partials.schoolcard')</li>@endforeach</ul>
     <p style="margin-top:20px"><a class="more" href="{{ route('schools') }}">Find your school's portal {{ Icons::svg('arrow-up-right', 18) }}</a></p>
 </div></section>
 @endif
+
+<section class="band figures lined"><div class="wrap"><h2 class="sr">Vite Schools in numbers</h2><dl>
+    <div><dd data-up>{{ $featureCount }}</dd><dt>features, and you choose which to switch on</dt></div>
+    <div><dd data-up>{{ $audiences->count() }}</dd><dt>kinds of user, each with their own view</dt></div>
+    <div><dd data-up>{{ $products->count() }}</dd><dt>ways in: the portal, phone apps and computer apps</dt></div>
+    <div><dd data-up="from">0</dd><dt>internet needed while a CBT exam is running</dt></div>
+</dl></div></section>
 
 @include('partials.story')
 
@@ -78,7 +91,7 @@
     <p class="lead">Set things up on the portal. Use it on a phone, in the office or in the computer room.</p>
     <div class="shelf">
     @foreach ($products as $p)
-        <article><div class="art">@include('partials.art', ['product' => $p])</div>
+        <article class="tilt"><div class="art">@include('partials.art', ['product' => $p])</div>
         <h3>{{ $p->name }}</h3>@include('partials.stage')<p>{{ $p->tagline }}</p>
         <a class="more" href="{{ route('app', $p->slug) }}">About {{ $p->name }}</a></article>
     @endforeach

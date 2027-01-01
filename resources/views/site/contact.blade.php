@@ -1,16 +1,17 @@
 @extends('layouts.site')
 @use('App\Models\Setting')
+@use('App\Support\Icons')
 @section('title', 'Contact')
 @section('description', 'Ask for a demo of the Vite Schools portal and apps, or send us a message.')
 @section('content')
 <section class="page lined"><div class="wrap duo"><div><h1>Talk to us</h1><p class="lead">Ask for a demo or send a message. Parents and students: for login problems, please contact your school first.</p></div>@include('partials.headart', ['art' => 'contact'])</div></section>
 <div class="band"><div class="wrap split" id="ask">
-<dl class="facts" style="margin:0">
-@if ($v = Setting::read('phone'))<div><dt>Phone</dt><dd><a href="tel:{{ preg_replace('/[^0-9+]/', '', $v) }}">{{ $v }}</a></dd></div>@endif
-@if ($v = preg_replace('/\D/', '', (string) Setting::read('whatsapp')))<div><dt>WhatsApp</dt><dd><a href="https://wa.me/{{ $v }}">Start a chat</a></dd></div>@endif
-@if ($v = Setting::read('email'))<div><dt>Email</dt><dd><a href="mailto:{{ $v }}">{{ $v }}</a></dd></div>@endif
-@if ($v = Setting::read('address'))<div><dt>Address</dt><dd>{{ $v }}</dd></div>@endif
-@if ($v = Setting::read('hours'))<div><dt>Open</dt><dd>{{ $v }}</dd></div>@endif
+<dl class="facts tiles one" style="margin:0">
+@if ($v = Setting::read('phone'))<div>{{ Icons::svg('phone', 24) }}<dt>Phone</dt><dd><a href="tel:{{ preg_replace('/[^0-9+]/', '', $v) }}">{{ $v }}</a></dd></div>@endif
+@if ($v = preg_replace('/\D/', '', (string) Setting::read('whatsapp')))<div>{{ Icons::svg('messages-square', 24) }}<dt>WhatsApp</dt><dd><a href="https://wa.me/{{ $v }}">Start a chat</a></dd></div>@endif
+@if ($v = Setting::read('email'))<div>{{ Icons::svg('mail', 24) }}<dt>Email</dt><dd><a href="mailto:{{ $v }}">{{ $v }}</a></dd></div>@endif
+@if ($v = Setting::read('address'))<div>{{ Icons::svg('map-pin', 24) }}<dt>Address</dt><dd>{{ $v }}</dd></div>@endif
+@if ($v = Setting::read('hours'))<div>{{ Icons::svg('clock', 24) }}<dt>Open</dt><dd>{{ $v }}</dd></div>@endif
 </dl>
 @if (session('sent'))
 <div class="done" role="status"><h2>We have your message</h2><p>Someone will contact you on the number you gave.</p></div>
