@@ -250,4 +250,20 @@ class Registry
             ],
         ];
     }
+
+    public static function settingRules(): array
+    {
+        $rules = [];
+        foreach (self::settings() as $fields) {
+            foreach ($fields as $name => $f) {
+                $rules[$name] = $f['rules'] ?? match ($f['type'] ?? 'text') {
+                    'url' => 'nullable|url:http,https|max:255',
+                    'textarea' => 'nullable|string|max:1000',
+                    default => 'nullable|string|max:255',
+                };
+            }
+        }
+
+        return $rules;
+    }
 }
