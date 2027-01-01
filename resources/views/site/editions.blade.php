@@ -9,13 +9,12 @@
 <div class="editions" id="pick">
 <article><span class="tagx">Classic</span><h2>Every subject has the same tests</h2><p>You record CA 1, CA 2, CA 3 and an exam for every subject, in every class.</p>
 <table aria-label="Example Classic score sheet"><tr><th>Subject</th><th>CA 1</th><th>CA 2</th><th>CA 3</th><th>Exam</th></tr><tr><td>English</td><td>70</td><td>74</td><td>72</td><td>68</td></tr><tr><td>Biology</td><td>78</td><td>81</td><td>75</td><td>80</td></tr></table></article>
-<article><span class="tagx x">X</span><h2>Classes are assessed differently</h2><p>You choose the assessments class by class, and can use GPA where your school needs it.</p>
-<table aria-label="Example X score sheets for two classes"><tr><th>JSS 1</th><th>Test</th><th>Project</th><th>Exam</th></tr><tr><td>English</td><td>16</td><td>18</td><td>52</td></tr><tr><th>SS 3</th><th>Test</th><th>Mock</th><th>GPA</th></tr><tr><td>Biology</td><td>24</td><td>61</td><td>4.0</td></tr></table></article>
+<article><span class="tagx x">X</span><h2>Classes are assessed differently</h2><p>You choose the assessments class by class, so a junior class and an exam class need not match.</p>
+<table aria-label="Example X score sheets for two classes"><tr><th>JSS 1</th><th>Test</th><th>Project</th><th>Exam</th></tr><tr><td>English</td><td>16</td><td>18</td><td>52</td></tr><tr><th>SS 3</th><th>Test</th><th>Mock</th><th>Exam</th></tr><tr><td>Biology</td><td>17</td><td>15</td><td>49</td></tr></table></article>
 </div></div></section>
 <section class="band pale"><div class="wrap"><h2>Side by side</h2>
 <div class="cmp" tabindex="0" role="region" aria-label="Comparison of the two editions"><table><thead><tr><th scope="col">&nbsp;</th><th scope="col">Classic</th><th scope="col">X</th></tr></thead><tbody>
 <tr><th scope="row">Assessments</th><td>CA 1, CA 2, CA 3 and Exam</td><td>Set for each class</td></tr>
-<tr><th scope="row">GPA</th><td>No</td><td>Where the school uses it</td></tr>
 <tr><th scope="row">Report cards approved before release</th><td>Subject scores are vetted</td><td>Subject scores are vetted, then the principal approves each class</td></tr>
 <tr><th scope="row">Checking a printed report card</th><td>With the school</td><td>Scan its QR code to compare it with the portal</td></tr>
 <tr><th scope="row">Report cards by link</th><td>Parents sign in to download</td><td>Parents sign in, or open a private link that expires</td></tr>
