@@ -4,17 +4,102 @@
 
   // Header and phone menu
   const head = $('.head'), burger = $('.burger'), nav = $('.nav');
-  const lift = () => head.classList.toggle('up', scrollY > 8);
+  const bar = $('.progress'), top = $('.totop');
+  const lift = () => {
+    head.classList.toggle('up', scrollY > 8);
+    top.classList.toggle('on', scrollY > innerHeight);
+    bar.style.setProperty('--p', Math.min(scrollY / Math.max(document.documentElement.scrollHeight - innerHeight, 1), 1));
+  };
   addEventListener('scroll', lift, { passive: true }); lift();
   const menu = open => { nav.classList.toggle('open', open); burger.setAttribute('aria-expanded', open); };
   burger.onclick = () => menu(!nav.classList.contains('open'));
   addEventListener('keydown', e => { if (e.key === 'Escape' && nav.classList.contains('open')) { menu(false); burger.focus(); } });
 
+  // Headlines arrive word by word
+  $$('.hero h1, .page h1').forEach(h => {
+    if (h.children.length) return;
+    const words = h.textContent.trim().split(/\s+/);
+    h.replaceChildren(...words.flatMap((w, n) => {
+      const box = document.createElement('span'), word = document.createElement('i');
+      box.className = 'w'; word.textContent = w; word.style.setProperty('--n', n); box.append(word);
+      return n ? [' ', box] : [box];
+    }));
+  });
+
+  // "Made for ..." goes through the roles twice, then rests
+  const role = $('[data-words]');
+  if (role && !calm) {
+    const words = JSON.parse(role.dataset.words);
+    let n = 0;
+    const turn = words.length > 1 && setInterval(() => {
+      if (document.hidden) return;
+      n++;
+      role.classList.add('out');
+      setTimeout(() => {
+        role.textContent = words[n % words.length];
+        role.classList.replace('out', 'in');
+        role.offsetWidth;
+        role.classList.remove('in');
+      }, 260);
+      if (n >= words.length * 2) clearInterval(turn);
+    }, 2200);
+  }
+
+  // The moving list of features can be paused
+  const ribbon = $('#ribbon');
+  if (ribbon) {
+    const b = $('button', ribbon);
+    b.onclick = () => { const still = ribbon.classList.toggle('still'); b.setAttribute('aria-pressed', still); };
+  }
+
+  // Numbers count up once
+  const count = new IntersectionObserver(list => list.forEach(e => {
+    if (!e.isIntersecting) return;
+    count.unobserve(e.target);
+    const el = e.target, end = +el.textContent, from = el.dataset.up === 'from' ? 100 : 0, start = performance.now();
+    const step = now => {
+      const t = Math.min((now - start) / 1300, 1);
+      el.textContent = Math.round(from + (end - from) * (1 - (1 - t) ** 3));
+      if (t < 1) requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
+  }), { threshold: .6 });
+  if (!calm) $$('[data-up]').forEach(el => count.observe(el));
+
+  // Cards lean towards the pointer, and light follows it
+  if (!calm && matchMedia('(pointer:fine)').matches) {
+    $$('.tilt').forEach(el => {
+      el.onpointermove = e => {
+        const r = el.getBoundingClientRect(), x = (e.clientX - r.left) / r.width - .5, y = (e.clientY - r.top) / r.height - .5;
+        el.style.setProperty('--ry', x * 7 + 'deg'); el.style.setProperty('--rx', y * -7 + 'deg');
+      };
+      el.onpointerleave = () => { el.style.removeProperty('--rx'); el.style.removeProperty('--ry'); };
+    });
+    $$('.group .feats li, .news2 li').forEach(el => {
+      el.onpointermove = e => {
+        const r = el.getBoundingClientRect();
+        el.style.setProperty('--mx', e.clientX - r.left + 'px'); el.style.setProperty('--my', e.clientY - r.top + 'px');
+      };
+    });
+  }
+
+  // Copy buttons
+  $$('.copy').forEach(b => {
+    if (!navigator.clipboard) return;
+    b.hidden = false;
+    b.onclick = async () => {
+      const say = $('[role=status]', b);
+      try { await navigator.clipboard.writeText(document.getElementById(b.dataset.copy).textContent.trim()); } catch { return; }
+      b.classList.add('ok'); say.textContent = 'Copied';
+      setTimeout(() => { b.classList.remove('ok'); say.textContent = 'Copy'; }, 1800);
+    };
+  });
+
   // Things rise into place as they come into view
   const seen = new IntersectionObserver(list => list.forEach(e => {
     if (e.isIntersecting) { e.target.classList.add('seen'); seen.unobserve(e.target); }
   }), { rootMargin: '0px 0px -8% 0px' });
-  $$('.band h2, .band > .wrap > .lead, .sch > li, .news2 li, .shelf article, .steps > div, .quote, .posts article, .plan, .group .feats li, .appx > *, .facts > div, details, .flow, .call .wrap > div').forEach(el => {
+  $$('.band h2, .band > .wrap > .lead, .scards > li, .figures dl > div, .walk li, .news2 li, .shelf article, .steps > div, .quote, .posts article, .plan, .group .feats li, .appx > *, .facts > div, details, .flow, .call .wrap > div').forEach(el => {
     if (el.closest('.trip, .panel, .done')) return;
     el.dataset.in = '';
     el.style.setProperty('--d', Math.min([...el.parentElement.children].indexOf(el), 6));
@@ -66,7 +151,10 @@
     t.setAttribute('aria-selected', on);
     t.tabIndex = on ? 0 : -1;
     document.getElementById(t.getAttribute('aria-controls')).hidden = !on;
+    if (on) slide(t);
   });
+  // The dark pill slides to the chosen role
+  const slide = t => [['--l', t.offsetLeft], ['--t', t.offsetTop], ['--w', t.offsetWidth], ['--h', t.offsetHeight]].forEach(([k, v]) => t.parentElement.style.setProperty(k, v + 'px'));
   tabs.forEach((t, i) => {
     t.onclick = () => choose(t);
     t.onkeydown = e => {
@@ -76,7 +164,11 @@
       choose(next); next.focus();
     };
   });
-  if (tabs.length) choose(tabs[0]);
+  if (tabs.length) {
+    choose(tabs[0]);
+    const again = () => slide(tabs.find(t => t.getAttribute('aria-selected') === 'true'));
+    addEventListener('resize', again); document.fonts?.ready.then(again);
+  }
 
   // Offline exam: visitors cut the internet and the answers keep coming
   const demo = $('#demo');
@@ -127,7 +219,10 @@
       $('#nofeat').hidden = shown > 0;
     };
     box.oninput = apply;
-    who.forEach(b => { b.onclick = () => { who.forEach(o => o.setAttribute('aria-pressed', o === b)); apply(); }; });
+    who.forEach(b => { b.onclick = () => {
+      const change = () => { who.forEach(o => o.setAttribute('aria-pressed', o === b)); apply(); };
+      document.startViewTransition && !calm ? document.startViewTransition(change) : change();
+    }; });
     const spy = new IntersectionObserver(list => list.forEach(e => {
       if (!e.isIntersecting) return;
       links.forEach(a => a.classList.toggle('at', a.hash === '#' + e.target.id));
