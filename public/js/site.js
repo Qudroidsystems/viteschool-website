@@ -15,6 +15,18 @@
   burger.onclick = () => menu(!nav.classList.contains('open'));
   addEventListener('keydown', e => { if (e.key === 'Escape' && nav.classList.contains('open')) { menu(false); burger.focus(); } });
 
+  // The Explore menu
+  const more = $('.drop>button');
+  if (more) {
+    const show = open => more.setAttribute('aria-expanded', open);
+    more.onclick = () => show(more.getAttribute('aria-expanded') !== 'true');
+    addEventListener('pointerdown', e => { if (!e.target.closest('.drop')) show(false); });
+    more.parentElement.addEventListener('focusout', e => { if (e.relatedTarget && !more.parentElement.contains(e.relatedTarget)) show(false); });
+    more.parentElement.addEventListener('keydown', e => {
+      if (e.key === 'Escape' && more.getAttribute('aria-expanded') === 'true') { e.stopPropagation(); show(false); more.focus(); }
+    });
+  }
+
   // Headlines arrive word by word
   $$('.hero h1, .page h1').forEach(h => {
     if (h.children.length) return;
@@ -203,8 +215,26 @@
     };
   }
 
+  // Help: search the guides and filter by role
+  const hs = $('#hs');
+  if (hs) {
+    const box = hs.closest('.sift'), who = $$('[data-who]', box), rows = $$('#guides li');
+    box.hidden = false;
+    const apply = () => {
+      const words = hs.value.toLowerCase().split(/\s+/).filter(Boolean), role = who.find(b => b.getAttribute('aria-pressed') === 'true').dataset.who;
+      let shown = 0;
+      rows.forEach(r => {
+        r.hidden = !(words.every(w => r.dataset.f.includes(w)) && (!role || r.dataset.who.split(' ').includes(role)));
+        if (!r.hidden) { shown++; r.classList.add('seen'); }
+      });
+      $('#noguide').hidden = shown > 0;
+    };
+    hs.oninput = apply;
+    who.forEach(b => { b.onclick = () => { who.forEach(o => o.setAttribute('aria-pressed', o === b)); apply(); }; });
+  }
+
   // Features: search, filter by role, and mark the section being read
-  const sift = $('.sift');
+  const sift = $('.sift:not(.helpsift)');
   if (sift) {
     sift.hidden = false;
     const box = $('input', sift), who = $$('[data-who]', sift), rows = $$('.group li'), groups = $$('.group'), links = $$('.jump a');

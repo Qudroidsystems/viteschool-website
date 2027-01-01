@@ -169,6 +169,19 @@ class Registry
                     'sort' => $sort, 'is_published' => $published,
                 ],
             ],
+            'guides' => [
+                'model' => Models\Guide::class, 'one' => 'guide', 'many' => 'Help guides', 'icon' => 'book-open',
+                'intro' => 'Step-by-step help on the Help page.',
+                'title' => 'title', 'columns' => ['summary' => 'Summary'], 'search' => ['title', 'summary', 'body'],
+                'public' => fn ($r) => route('guide', $r->slug),
+                'fields' => [
+                    'title' => ['label' => 'Title', 'rules' => 'required|string|max:255'],
+                    'summary' => ['label' => 'Summary', 'help' => 'One line, shown in the list.'],
+                    'audiences' => ['type' => 'checks', 'label' => 'Who it is for', 'options' => fn () => Models\Feature::AUDIENCES],
+                    'body' => ['type' => 'markdown', 'label' => 'Text', 'rules' => 'required|string|max:60000'],
+                    'sort' => $sort, 'is_published' => $published,
+                ],
+            ],
             'pages' => [
                 'model' => Models\Page::class, 'one' => 'page', 'many' => 'Pages', 'icon' => 'file-text',
                 'intro' => 'Extra pages such as About us and Privacy policy. Shown pages are linked at the bottom of the site.',

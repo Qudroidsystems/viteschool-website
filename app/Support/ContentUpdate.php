@@ -5,6 +5,7 @@ namespace App\Support;
 use App\Models\Faq;
 use App\Models\Feature;
 use App\Models\FeatureGroup;
+use App\Models\Guide;
 use App\Models\Page;
 use App\Models\Post;
 use App\Models\Product;
@@ -18,7 +19,7 @@ use Illuminate\Support\Facades\DB;
  */
 class ContentUpdate
 {
-    private const LATEST = 6;
+    private const LATEST = 7;
 
     public static function run(): bool
     {
@@ -40,13 +41,31 @@ class ContentUpdate
                 self::schoolDetails();
             }
             // The schools come from here from now on. Change or empty it in Settings.
-            if (! Setting::read('console_url')) {
+            if ($done < 6 && ! Setting::read('console_url')) {
                 Setting::put('console_url', 'https://console.viteschools.ng');
             }
+            self::guides();
             Setting::put('content_version', (string) self::LATEST);
         });
 
         return true;
+    }
+
+    /** The first help guides, from resources/guides: title, who it is for, summary, then the text. */
+    private static function guides(): void
+    {
+        foreach (glob(resource_path('guides/*.md')) as $file) {
+            [$number, $slug] = explode('-', basename($file, '.md'), 2);
+            [$title, $who, $summary, $body] = explode("\n", file_get_contents($file), 4);
+            Guide::firstOrCreate(['slug' => $slug], ['title' => $title, 'audiences' => explode(' ', $who), 'summary' => $summary, 'body' => trim($body), 'sort' => (int) $number * 10]);
+        }
+        foreach ([
+            ['Can we bring our students in from Excel?', 'Yes. The portal makes a spreadsheet for each class. Fill it in and upload it, and it tells you which rows need fixing.', 200],
+            ['What happens if the power goes during a CBT exam?', 'With Offline CBT, answers are saved on the student\'s computer and on the exam server as they write. You can pause everyone\'s clock and carry on when the power is back.', 210],
+            ['What if a parent forgets their password?', 'They can reset it with a code sent by SMS if the school has SMS switched on. Otherwise the school gives them a new temporary password.', 220],
+        ] as [$question, $answer, $sort]) {
+            Faq::firstOrCreate(['question' => $question], ['answer' => $answer, 'sort' => $sort]);
+        }
     }
 
     /** The desktop apps, the phone apps' new names, and the portal features added on 24 and 25 December 2026. */
