@@ -47,12 +47,14 @@ Keep zip files and database exports out of this folder's Git history. `.gitignor
 
 - **Forgotten admin password:** `php artisan site:admin their@email`
 - **Testimonials:** open a school in the admin portal, copy its private link and send it. What they write stays hidden until you show it.
+- **Schools:** they come from the Viteschool console (Admin, Settings, Console address). The website keeps its own copy and looks for changes every 10 minutes when someone opens a page with schools, or when you press **Bring in schools now** under Schools. `php artisan schools:refresh` does the same. If the console is down, the website shows the copy it has.
 - **App downloads:** Admin, Downloads. Use a store or file link, or upload the file. Uploads are limited by `upload_max_filesize` and `post_max_size` in php.ini.
 
 ## Where things are
 
 - `app/Admin/Registry.php`: every admin list and form, and the settings page
 - `app/Http/Controllers/SiteController.php`: public pages
+- `app/Support/ConsoleSchools.php`: brings in the schools from the console
 - `resources/views/site`, `resources/views/admin`: the pages
 - `public/css/site.css`, `public/css/admin.css`: the look
 - `database/seeders/DatabaseSeeder.php`: starting content, used once

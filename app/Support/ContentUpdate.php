@@ -18,7 +18,7 @@ use Illuminate\Support\Facades\DB;
  */
 class ContentUpdate
 {
-    private const LATEST = 5;
+    private const LATEST = 6;
 
     public static function run(): bool
     {
@@ -36,7 +36,13 @@ class ContentUpdate
             if ($done < 4) {
                 self::termsDraft();
             }
-            self::schoolDetails();
+            if ($done < 5) {
+                self::schoolDetails();
+            }
+            // The schools come from here from now on. Change or empty it in Settings.
+            if (! Setting::read('console_url')) {
+                Setting::put('console_url', 'https://console.viteschools.ng');
+            }
             Setting::put('content_version', (string) self::LATEST);
         });
 

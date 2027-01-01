@@ -13,7 +13,15 @@ class School extends Model
 
     protected array $slugged = ['slug'];
 
-    protected $casts = ['is_published' => 'boolean'];
+    protected $casts = ['is_published' => 'boolean', 'console_listed' => 'boolean'];
+
+    protected $attributes = ['console_listed' => true];
+
+    /** Shown here, and still on the console's list if it came from there. */
+    public function scopeLive($q): void
+    {
+        $q->where('schools.is_published', true)->where('schools.console_listed', true);
+    }
 
     protected static function booted(): void
     {

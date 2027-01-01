@@ -14,6 +14,7 @@ use App\Models\Product;
 use App\Models\School;
 use App\Models\Setting;
 use App\Models\Testimonial;
+use App\Support\ConsoleSchools;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
@@ -42,6 +43,7 @@ class SiteController extends Controller
 
     public function home()
     {
+        ConsoleSchools::refreshLater();
         $features = Feature::live()->whereHas('group', fn ($q) => $q->live())->with('group')->get()
             ->sortBy(fn ($f) => [$f->group->sort, $f->sort, $f->id]);
         $audiences = collect(Feature::AUDIENCES)
@@ -104,6 +106,8 @@ class SiteController extends Controller
 
     public function schools(Request $request)
     {
+        ConsoleSchools::refreshLater();
+
         return view('site.schools', [
             'schools' => $this->schoolList()->get(),
             'testimonials' => $this->testimonials()->get(),
@@ -112,7 +116,8 @@ class SiteController extends Controller
 
     public function school(School $school)
     {
-        abort_unless($school->is_published, 404);
+        abort_unless($school->is_published && $school->console_listed, 404);
+        ConsoleSchools::refreshLater();
 
         return view('site.school', [
             'school' => $school->load(['product' => fn ($q) => $q->live(), 'desktopProduct' => fn ($q) => $q->live()]),

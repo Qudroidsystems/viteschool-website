@@ -251,6 +251,97 @@ class SiteTest extends TestCase
         $this->assertSame('08039257337', $school->fresh()->phone);
     }
 
+    /** What the console answers with. $change replaces parts of each school. */
+    private function consoleAnswers(array $schools, int $status = 200): void
+    {
+        Setting::put('console_url', 'https://console.test.ng');
+        \Illuminate\Support\Facades\Http::swap(new \Illuminate\Http\Client\Factory);
+        \Illuminate\Support\Facades\Http::preventStrayRequests();
+        \Illuminate\Support\Facades\Http::fake([
+            'console.test.ng/api/public/schools' => \Illuminate\Support\Facades\Http::response(['ok' => $status === 200, 'schools' => $schools], $status),
+            '*/logo.png' => \Illuminate\Support\Facades\Http::response(file_get_contents(public_path('favicon.png'))),
+            '*/fake.png' => \Illuminate\Support\Facades\Http::response('<?php echo 1;'),
+        ]);
+    }
+
+    public function test_schools_come_from_the_console(): void
+    {
+        Storage::fake('uploads');
+        $before = \App\Models\School::count();
+        $kabba = \App\Models\School::where('slug', 'css-kabba')->first();
+        $seedLogo = $kabba->logo;
+        $this->consoleAnswers([
+            ['id' => '7', 'name' => 'Claret Secondary School, Kabba', 'type' => 'csskabba', 'motto' => null, 'town' => '', 'portal' => 'https://PORTAL.csskabba.ng/', 'logo' => 'https://portal.csskabba.ng/logo.png'],
+            ['id' => '9', 'name' => 'New Star <b>College</b>', 'type' => 'topclass', 'town' => 'Akure', 'email' => 'not an email', 'website' => 'javascript:alert(1)', 'portal' => 'https://portal.newstar.ng', 'logo' => 'https://portal.newstar.ng/logo.png'],
+        ]);
+        $this->artisan('schools:refresh')->assertSuccessful();
+
+        // The same school, renamed, with the details the console left empty still there
+        $kabba->refresh();
+        $this->assertSame(['7', 'Claret Secondary School, Kabba', 'css-kabba', 'Knowledge and virtue', $seedLogo], [$kabba->console_id, $kabba->name, $kabba->slug, $kabba->motto, $kabba->logo]);
+        $this->assertSame($before + 1, \App\Models\School::count());
+
+        // A new one, with its apps and a copied logo, and nothing unsafe
+        $new = \App\Models\School::where('console_id', '9')->first();
+        $this->assertSame('vite-schools-v1', $new->product->slug);
+        $this->assertSame('viteschool-classic', $new->desktopProduct->slug);
+        $this->assertNull($new->email);
+        $this->assertNull($new->website_url);
+        Storage::disk('uploads')->assertExists($new->logo);
+        $this->get('/schools')->assertSee('Claret Secondary School, Kabba')->assertSee('New Star &lt;b&gt;', false)->assertSee('Topclass College')->assertSee('Trinity');
+
+        // Again: nothing is added twice
+        $this->artisan('schools:refresh')->assertSuccessful();
+        $this->assertSame($before + 1, \App\Models\School::count());
+
+        // Switched off in the console: hidden, not deleted. Schools only on the website stay.
+        $this->consoleAnswers([]);
+        $this->artisan('schools:refresh')->assertSuccessful();
+        $this->get('/schools')->assertDontSee('New Star')->assertDontSee('Claret Secondary')->assertSee('Topclass College');
+        $this->get('/schools/css-kabba')->assertNotFound();
+        $this->assertSame($before + 1, \App\Models\School::count());
+    }
+
+    public function test_the_website_keeps_its_schools_when_the_console_fails(): void
+    {
+        $good = ['id' => '7', 'name' => 'CSS Kabba', 'portal' => 'https://portal.csskabba.ng'];
+        $this->consoleAnswers([$good]);
+        $this->artisan('schools:refresh')->assertSuccessful();
+        $was = \App\Models\School::orderBy('id')->get()->toArray();
+
+        foreach ([[[], 500], [[], 404], [[['name' => 'No id']], 200], [[['id' => '1', 'name' => 'A'], ['name' => 'B']], 200], [[$good, $good], 200]] as [$schools, $status]) {
+            $this->consoleAnswers($schools, $status);
+            $this->artisan('schools:refresh')->assertFailed();
+            $this->assertSame($was, \App\Models\School::orderBy('id')->get()->toArray());
+            $this->get('/schools')->assertOk()->assertSee('CSS Kabba');
+        }
+        $this->actingAs($this->admin())->from('/admin/manage/schools')->post('/admin/schools/refresh')->assertSessionHas('bad');
+        $this->get('/admin/manage/schools')->assertOk()->assertSee('The last try did not work');
+        $this->consoleAnswers([$good]);
+        $this->post('/admin/schools/refresh')->assertSessionHas('ok');
+        $this->get('/admin/manage/schools')->assertDontSee('The last try did not work');
+        $this->get('/admin/manage/schools/'.\App\Models\School::where('console_id', '7')->value('id'))->assertSee('This school comes from the console');
+    }
+
+    public function test_console_logos_are_checked_before_they_are_kept(): void
+    {
+        Storage::fake('uploads');
+        $school = fn ($logo) => [['id' => '9', 'name' => 'New Star', 'portal' => 'https://portal.newstar.ng', 'logo' => $logo]];
+        foreach (['https://elsewhere.ng/logo.png', 'https://portal.newstar.ng/fake.png', 'http://portal.newstar.ng/logo.png'] as $logo) {
+            $this->consoleAnswers($school($logo));
+            $this->artisan('schools:refresh')->assertSuccessful();
+            $this->assertNull(\App\Models\School::where('console_id', '9')->value('logo'));
+        }
+        $this->assertSame([], Storage::disk('uploads')->allFiles());
+        $this->consoleAnswers($school('https://portal.newstar.ng/logo.png'));
+        $this->artisan('schools:refresh')->assertSuccessful();
+        $first = \App\Models\School::where('console_id', '9')->value('logo');
+        $this->consoleAnswers($school('https://portal.newstar.ng/2/logo.png'));
+        $this->artisan('schools:refresh')->assertSuccessful();
+        Storage::disk('uploads')->assertMissing($first);
+        $this->assertCount(1, Storage::disk('uploads')->allFiles());
+    }
+
     public function test_console_link_is_only_in_the_admin_menu(): void
     {
         $this->actingAs($this->admin())->post('/admin/settings', ['console_url' => 'https://console.example.com'])->assertSessionHas('ok');

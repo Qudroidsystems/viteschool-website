@@ -47,6 +47,8 @@ Route::prefix('admin')->group(function () {
         Route::put('enquiries/{lead}', [LeadController::class, 'update'])->name('lead.update');
         Route::delete('enquiries/{lead}', [LeadController::class, 'destroy'])->name('lead.delete');
 
+        Route::post('schools/refresh', [RecordController::class, 'refreshSchools'])->name('schools.refresh')->middleware('throttle:10,1');
+
         Route::controller(RecordController::class)->prefix('manage/{key}')->whereNumber('id')->group(function () {
             Route::get('/', 'index')->name('list');
             Route::get('new', 'create')->name('create');
