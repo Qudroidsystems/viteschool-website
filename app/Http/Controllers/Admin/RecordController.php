@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Admin\Registry;
 use App\Http\Controllers\Controller;
 use App\Models\User;
+use App\Support\ConsoleSchools;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
@@ -107,6 +108,13 @@ class RecordController extends Controller
         $record->delete();
 
         return redirect()->route('admin.list', $key)->with('ok', ucfirst($type['one']).' deleted.');
+    }
+
+    public function refreshSchools()
+    {
+        $problem = ConsoleSchools::tryRefresh();
+
+        return back()->with($problem ? 'bad' : 'ok', $problem ? $problem.' The website keeps showing the schools it has.' : 'The schools are up to date with the console.');
     }
 
     private function save(Request $request, array $type, Model $record, string $done)

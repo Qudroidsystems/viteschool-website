@@ -32,6 +32,7 @@
 <form method="post" action="{{ route('admin.logout') }}">@csrf<button>{{ Icons::svg('log-out', 20) }}Sign out</button></form></div></aside>
 <main class="main">
 @if (session('ok'))<div class="ok" role="status">{{ session('ok') }}</div>@endif
+@if (session('bad'))<div class="bad" role="alert">{{ session('bad') }}</div>@endif
 @if ($errors->any())<div class="bad" role="alert">{{ $errors->count() === 1 ? $errors->first() : 'Some answers need fixing. See the notes in red below.' }}</div>@endif
 @yield('content')
 </main></div>
