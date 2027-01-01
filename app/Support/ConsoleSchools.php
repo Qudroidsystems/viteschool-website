@@ -45,14 +45,14 @@ class ConsoleSchools
         if (! self::on() || app()->runningUnitTests() || ! Cache::add('console-schools', true, self::EVERY)) {
             return;
         }
-        app()->terminating(fn () => self::tryRefresh());
+        app()->terminating(fn () => self::tryRefresh(4)); // some servers keep the visitor's connection open meanwhile
     }
 
     /** Returns what went wrong, or null. */
-    public static function tryRefresh(): ?string
+    public static function tryRefresh(int $patience = 15): ?string
     {
         try {
-            self::refresh();
+            self::refresh($patience);
 
             return null;
         } catch (\Throwable $e) {
@@ -64,13 +64,13 @@ class ConsoleSchools
     }
 
     /** @return int how many schools the console lists */
-    public static function refresh(): int
+    public static function refresh(int $patience = 15): int
     {
         $base = rtrim((string) Setting::read('console_url'), '/');
         if ($base === '') {
             throw new RuntimeException('Put the console address in Settings first.');
         }
-        $answer = Http::acceptJson()->connectTimeout(4)->timeout(8)->withoutRedirecting()->get($base.self::PATH);
+        $answer = Http::acceptJson()->connectTimeout(4)->timeout($patience)->withoutRedirecting()->get($base.self::PATH);
         if (! $answer->successful()) {
             throw new RuntimeException('The console answered with error '.$answer->status().'.');
         }
@@ -119,7 +119,7 @@ class ConsoleSchools
         foreach (self::FIELDS as $key => [$column, $max]) {
             $value = is_string($row[$key] ?? null) ? trim($row[$key]) : '';
             $good = match ($key) {
-                'website', 'portal' => self::address($value) && mb_strlen($value) <= $max,
+                'website', 'portal' => self::link($value) && mb_strlen($value) <= $max,
                 'email' => filter_var($value, FILTER_VALIDATE_EMAIL) && mb_strlen($value) <= $max,
                 default => true,
             };
@@ -129,15 +129,13 @@ class ConsoleSchools
         return [
             'id' => (string) $id, 'fields' => $fields,
             'type' => is_string($row['type'] ?? null) ? $row['type'] : null,
-            'logo' => is_string($row['logo'] ?? null) && self::address($row['logo']) && strlen($row['logo']) <= 500 ? $row['logo'] : null,
+            'logo' => is_string($row['logo'] ?? null) && self::link($row['logo'], ['https']) && strlen($row['logo']) <= 500 ? $row['logo'] : null,
         ];
     }
 
-    private static function address(string $url): bool
+    private static function link(string $url, array $schemes = ['https', 'http']): bool
     {
-        $scheme = strtolower((string) parse_url($url, PHP_URL_SCHEME));
-
-        return filter_var($url, FILTER_VALIDATE_URL) && ($scheme === 'https' || ($scheme === 'http' && app()->isLocal()));
+        return filter_var($url, FILTER_VALIDATE_URL) && in_array(strtolower((string) parse_url($url, PHP_URL_SCHEME)), $schemes, true);
     }
 
     /** The same school here: by its console id, then by portal, then by name. A new one if there is none. */

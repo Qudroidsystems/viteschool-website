@@ -271,14 +271,15 @@ class SiteTest extends TestCase
         $kabba = \App\Models\School::where('slug', 'css-kabba')->first();
         $seedLogo = $kabba->logo;
         $this->consoleAnswers([
-            ['id' => '7', 'name' => 'Claret Secondary School, Kabba', 'type' => 'csskabba', 'motto' => null, 'town' => '', 'portal' => 'https://PORTAL.csskabba.ng/', 'logo' => 'https://portal.csskabba.ng/logo.png'],
-            ['id' => '9', 'name' => 'New Star <b>College</b>', 'type' => 'topclass', 'town' => 'Akure', 'email' => 'not an email', 'website' => 'javascript:alert(1)', 'portal' => 'https://portal.newstar.ng', 'logo' => 'https://portal.newstar.ng/logo.png'],
+            ['id' => '7', 'name' => 'Claret Secondary School, Kabba', 'type' => 'csskabba', 'motto' => null, 'town' => '', 'website' => 'http://csskabba.ng', 'portal' => 'https://PORTAL.csskabba.ng/', 'logo' => 'https://portal.csskabba.ng/logo.png'],
+            ['id' => '9', 'name' => 'New Star <b>College</b>', 'type' => 'topclass', 'town' => 'Akure', 'phone' => '0800 000 0001, 0800 000 0002', 'email' => 'not an email', 'website' => 'javascript:alert(1)', 'portal' => 'https://portal.newstar.ng', 'logo' => 'https://portal.newstar.ng/logo.png'],
         ]);
         $this->artisan('schools:refresh')->assertSuccessful();
 
         // The same school, renamed, with the details the console left empty still there
         $kabba->refresh();
         $this->assertSame(['7', 'Claret Secondary School, Kabba', 'css-kabba', 'Knowledge and virtue', $seedLogo], [$kabba->console_id, $kabba->name, $kabba->slug, $kabba->motto, $kabba->logo]);
+        $this->assertSame('http://csskabba.ng', $kabba->website_url);
         $this->assertSame($before + 1, \App\Models\School::count());
 
         // A new one, with its apps and a copied logo, and nothing unsafe
@@ -290,9 +291,16 @@ class SiteTest extends TestCase
         Storage::disk('uploads')->assertExists($new->logo);
         $this->get('/schools')->assertSee('Claret Secondary School, Kabba')->assertSee('New Star &lt;b&gt;', false)->assertSee('Topclass College')->assertSee('Trinity');
 
+        $this->get('/schools/'.$new->slug)->assertSee('tel:08000000001"', false)->assertSee('tel:08000000002"', false);
+
         // Again: nothing is added twice
         $this->artisan('schools:refresh')->assertSuccessful();
         $this->assertSame($before + 1, \App\Models\School::count());
+
+        // Removed from the console and added again: a new id, but the same school
+        $this->consoleAnswers([['id' => 'again1', 'name' => 'New Star', 'portal' => 'https://portal.newstar.ng']]);
+        $this->artisan('schools:refresh')->assertSuccessful();
+        $this->assertSame('again1', $new->fresh()->console_id);
 
         // Switched off in the console: hidden, not deleted. Schools only on the website stay.
         $this->consoleAnswers([]);

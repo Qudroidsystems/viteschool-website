@@ -43,6 +43,12 @@ class School extends Model
         return $this->hasMany(Testimonial::class);
     }
 
+    /** The phone field can hold several numbers, with commas between them. */
+    public function phones(): array
+    {
+        return array_values(array_filter(array_map('trim', explode(',', (string) $this->phone))));
+    }
+
     public function shareUrl(): string
     {
         return route('share', $this->share_token);

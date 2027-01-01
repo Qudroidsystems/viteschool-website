@@ -10,7 +10,7 @@
 <div class="band"><div class="wrap split">
 <dl class="facts tiles" style="margin:0">
 @if ($v = $school->address ?: $school->location)<div class="full">{{ Icons::svg('map-pin', 24) }}<dt>Where</dt><dd>{{ $v }}</dd></div>@endif
-@if ($school->phone)<div>{{ Icons::svg('phone', 24) }}<dt>School office</dt><dd><a href="tel:{{ preg_replace('/[^0-9+]/', '', $school->phone) }}">{{ $school->phone }}</a></dd></div>@endif
+@if ($school->phone)<div>{{ Icons::svg('phone', 24) }}<dt>School office</dt><dd>@foreach ($school->phones() as $n)<a href="tel:{{ preg_replace('/[^0-9+]/', '', $n) }}">{{ $n }}</a>@unless ($loop->last)<br>@endunless @endforeach</dd></div>@endif
 @if ($school->email)<div>{{ Icons::svg('mail', 24) }}<dt>Email</dt><dd><a href="mailto:{{ $school->email }}">{{ $school->email }}</a></dd></div>@endif
 @if ($school->website_url)<div>{{ Icons::svg('globe', 24) }}<dt>Website</dt><dd><a href="{{ $school->website_url }}" rel="noopener">{{ parse_url($school->website_url, PHP_URL_HOST) }}</a></dd></div>@endif
 @if ($school->product)<div>{{ Icons::svg('smartphone', 24) }}<dt>Phone app</dt><dd><a href="{{ route('app', $school->product->slug) }}">{{ $school->product->name }}</a></dd></div>@endif
