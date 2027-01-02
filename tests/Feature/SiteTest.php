@@ -352,14 +352,16 @@ class SiteTest extends TestCase
     {
         Storage::fake('uploads');
         $school = fn ($logo) => [['id' => '9', 'name' => 'New Star', 'portal' => 'https://portal.newstar.ng', 'logo' => $logo]];
-        foreach (['https://elsewhere.ng/logo.png', 'https://portal.newstar.ng/fake.png', 'http://portal.newstar.ng/logo.png'] as $logo) {
+        foreach (['https://elsewhere.ng/logo.png', 'https://portal.newstar.ng/fake.png', 'ftp://portal.newstar.ng/logo.png'] as $logo) {
             $this->consoleAnswers($school($logo));
             $this->artisan('schools:refresh')->assertSuccessful();
             $this->assertNull(\App\Models\School::where('console_id', '9')->value('logo'));
         }
         $this->assertSame([], Storage::disk('uploads')->allFiles());
-        $this->consoleAnswers($school('https://portal.newstar.ng/logo.png'));
+        // A portal registered with http:// still gets its logo, over https
+        $this->consoleAnswers($school('http://portal.newstar.ng/logo.png'));
         $this->artisan('schools:refresh')->assertSuccessful();
+        \Illuminate\Support\Facades\Http::assertSent(fn ($r) => $r->url() === 'https://portal.newstar.ng/logo.png');
         $first = \App\Models\School::where('console_id', '9')->value('logo');
         $this->consoleAnswers($school('https://portal.newstar.ng/2/logo.png'));
         $this->artisan('schools:refresh')->assertSuccessful();

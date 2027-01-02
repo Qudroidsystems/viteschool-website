@@ -130,10 +130,13 @@ class ConsoleSchools
             $fields[$column] = $good ? mb_substr($value, 0, $max) : '';
         }
 
+        // A portal opened over plain http names its logo that way too. It is still fetched over https only.
+        $logo = is_string($row['logo'] ?? null) ? preg_replace('#^http://#i', 'https://', trim($row['logo'])) : '';
+
         return [
             'id' => (string) $id, 'fields' => $fields,
             'type' => is_string($row['type'] ?? null) ? $row['type'] : null,
-            'logo' => is_string($row['logo'] ?? null) && self::link($row['logo'], ['https']) && strlen($row['logo']) <= 500 ? $row['logo'] : null,
+            'logo' => self::link($logo, ['https']) && strlen($logo) <= 500 ? $logo : null,
         ];
     }
 
